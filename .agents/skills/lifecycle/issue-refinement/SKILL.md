@@ -5,7 +5,7 @@ description: Jira 작업의 최초 상세화 또는 계약 변경 후 재상세�
 
 # 작업 상세화
 
-[공통 규칙](../../../AGENTS.md), [통합 조정](../../../docs/workflows/orchestrator.md), [Jira](../../../docs/providers/jira.md), [리뷰 기준](../../../docs/review/orchestrator.md)을 읽는다. 선행 정제 실행 여부와 관계없이 실제 지정 작업과 필요한 Epic·자식·의존 관계를 확인한다.
+[공통 규칙](../../../../AGENTS.md), [통합 조정](../../../../docs/workflows/orchestrator.md), [Jira](../../../../docs/providers/jira.md), [리뷰 기준](../../../../docs/review/orchestrator.md)을 읽는다. 선행 정제 실행 여부와 관계없이 실제 지정 작업과 필요한 Epic·자식·의존 관계를 확인한다.
 
 - 최신 공식 원본 URL·SHA와 실제 코드·테스트를 대조해 목적·범위·완료 조건·경계 동작·변경 및 검증 영역·의존성을 확인한다. 재상세화라면 승인된 변경안과 기존 PR을 대조한다.
 - 결정이 필요하면 근거·대안·권장안을 제시하고 사용자 결정을 확인한다. 결정 출처, 확정 범위, 미결 사항을 구분한다.

@@ -10,7 +10,7 @@
 
 - [ ] `docs/current-task.md` 범위 안에서 작업했는가?
 - [ ] 불필요한 변경이 없는가?
-- [ ] 작업 브랜치가 `ai-dlc.yaml`의 `development.branch_pattern` 형식인가?
+- [ ] 작업 브랜치가 `ai-dlc.yaml`의 `development.branch_prefix`로 시작하며 Jira 키를 포함하는가?
 - [ ] PR 방향이 설정된 작업 브랜치 → Backend 기준 브랜치인가?
 
 ## 파일 수정 권한 / 공식 계약
