@@ -1,11 +1,15 @@
 # 공통 개발 절차
 
-[공통 규칙](../../AGENTS.md), [Jira 절차](../providers/jira.md), [공통 리뷰](../review/shared.md)를 따른다. 공식 명세와 코드에서 확인한 영역의 전문 Skill과 리뷰 기준을 적용한다. 요청의 프로젝트명과 Jira 키로 대상을 확인한다. 키를 생략한 새 착수는 Jira 선정 절차를 적용한다. 영역 지정은 사용자 범위를 확인하는 단서다. 명시적 사이클은 [사이클 위임](project-cycle.md)을 적용한다.
+[공통 규칙](../../AGENTS.md), [프로젝트 확인](project-context.md), [Jira 절차](../providers/jira.md), [공통 리뷰](../review/shared.md)를 따른다. 공식 명세와 코드에서 확인한 영역의 전문 Skill과 리뷰 기준을 적용한다. 요청의 프로젝트명과 Jira 키로 대상을 확인한다. 키를 생략한 새 착수는 Jira 선정 절차를 적용한다. 영역 지정은 사용자 범위를 확인하는 단서다. 명시적 사이클은 [사이클 위임](project-cycle.md)을 적용한다.
+
+- Backend는 [backend-issue-driven-dev](../../.agents/skills/lifecycle/backend-issue-driven-dev/SKILL.md)를 적용한다.
+- Frontend는 [frontend-issue-driven-dev](../../.agents/skills/lifecycle/frontend-issue-driven-dev/SKILL.md)를 적용한다.
+- Analytics는 [analytics-issue-driven-dev](../../.agents/skills/lifecycle/analytics-issue-driven-dev/SKILL.md)를 적용한다.
 
 ## 설계와 재개
 
 - Jira에서 승인된 범위·제외·완료 조건·선행 작업과 사용자 결정 출처를 확인한다. 필요한 공식 명세는 루트 설정에 지정된 원격 기본 브랜치의 같은 SHA에서 읽고 URL·SHA를 기록한다.
-- 설계 시 프로젝트 루트 `docs/current-task.md`에 Jira 키·완료 조건·관련 명세 URL과 SHA·설계·영역별 변경과 검증 근거·승인 범위을 둔다. Jira의 상세 본문은 링크한다. 작업을 바꿀 때는 실제 이전 종료 여부를 확인하고 해당 작업의 미완료 기록을 보존한다.
+- 설계 시 프로젝트 루트 `docs/current-task.md`에 Jira 키·완료 조건·관련 명세 URL과 SHA·설계·영역별 변경과 검증 근거·승인 범위를 둔다. Jira의 상세 본문은 링크한다. 작업을 바꿀 때는 실제 이전 종료 여부를 확인하고 해당 작업의 미완료 기록을 보존한다.
 - 루트 `docs/current-work-log.md`에는 해당 Jira 키, 마지막 단계, 승인·게이트, 브랜치·PR 참조, 장애와 다음 작업만 기록한다. 중단 전과 주요 외부 변경 직후 갱신한다. 검토 대기 중에는 최신 PR head를 유지하고 실제 GitHub 상태를 재조회한다. 수정이 필요해 head가 바뀌면 관련 검증을 다시 확인한다.
 - 재개 시 기록을 단서로 Jira 키·승인된 작업 범위·상태, Git 브랜치·diff·head, 해당 PR의 최신 CI·리뷰·머지 상태를 대조한다. 부분 변경은 안정적인 식별자로 재조회한 뒤 이어간다. Jira 링크 기록 전에 중단됐다면 [기존 작업 재개](../providers/jira.md#기존-작업-재개)의 PR 식별 절차를 따른다. 확인이 불가능하거나 상태·작업이 충돌하면 보류한다. Jira의 검토 중 상태를 진행 중으로 되돌리지 않는다.
 - 같은 프로젝트·작업 트리에 두 작업의 현재 문서를 동시에 쓰지 않는다. 관련 없는 변경과 사용 중인 worktree를 보존한다. 외부 기록 및 상태가 불명확하면 다른 작업을 겹쳐 시작하지 않는다.
@@ -35,4 +39,4 @@ Main은 자체 리뷰를 수행한다. 실제 diff가 인증·인가 동작, 데
 
 ### 개발 중 발견한 개선점 기록
 
-현재 작업의 완료 조건에 필요한 문제는 해당 작업에서 해결한다. 독립적인 개선 가치가 있고 기존 작업이나 논의와 중복되지 않는 항목만 [프로젝트 논의 기록 Skill](../../.agents/skills/discussion-log/SKILL.md)을 통해 관찰 내용·영향·개선 방향과 Jira 또는 PR 링크를 남긴다. AI 제안과 확정 결정을 구분한다. 기록 실패는 보류 사유와 함께 보고하고 개발 마무리를 이어간다. 새 기능 후보 등록은 별도 후보 발굴 요청을 따른다.
+현재 작업의 완료 조건에 필요한 문제는 해당 작업에서 해결한다. 독립적인 개선 가치가 있고 기존 작업이나 논의와 중복되지 않는 항목만 [프로젝트 논의 기록 Skill](../../.agents/skills/lifecycle/discussion-log/SKILL.md)을 통해 관찰 내용·영향·개선 방향과 Jira 또는 PR 링크를 남긴다. AI 제안과 확정 결정을 구분한다. 기록 실패는 보류 사유와 함께 보고하고 개발 마무리를 이어간다. 새 기능 후보 등록은 별도 후보 발굴 요청을 따른다.

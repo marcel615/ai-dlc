@@ -1,0 +1,9 @@
+# 프로젝트 루트의 hansam.yaml로 필요한 연결만 복사한다.
+jira:
+  site_url: https://example.atlassian.net
+  project_key: EXAMPLE
+
+confluence:
+  site_url: https://example.atlassian.net/wiki
+  space_key: EXAMPLE
+  parent_page_id: '123456'

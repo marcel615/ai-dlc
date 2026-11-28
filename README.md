@@ -1,13 +1,20 @@
-# AI-DLC
+# Hansam
 
-하나의 Git 모노레포에서 Jira 작업, 공식 명세, 구현과 프로젝트 사이클을 운영하는 공통 Codex 지침입니다.
+Hansam은 Codex에서 요구사항 분석, 설계, 구현, 디버깅, 검증을 수행하는 개인 AI 소프트웨어 엔지니어입니다.
 
-1. [등록 예시](projects.example.yaml)를 참고해 로컬 `projects.local.yaml`에 프로젝트 이름·별칭과 Git 루트를 등록합니다.
-2. 프로젝트 루트의 `ai-dlc.yaml`을 [설정 예시](templates/ai-dlc.example.yaml)에 맞춰 작성하고 저장소·기준 브랜치·작업 영역·Jira 설정을 확인합니다.
-3. [공통 규칙](AGENTS.md)과 [요청 예시](docs/prompts/quick.md)를 사용합니다.
+이 저장소를 Codex에서 열고 대상 프로젝트의 경로와 원하는 결과를 알려 주세요. 예를 들어 `C:/work/example`의 결제 오류 원인을 찾아 수정하고 관련 테스트를 실행해 달라고 요청할 수 있습니다.
 
-프로젝트명과 Jira 작업 키로 개발을 시작하거나 재개합니다. 하나의 Task에 필요한 명세·구현·검증 변경은 같은 PR에 담습니다.
+- [공통 규칙](AGENTS.md)은 Main의 작업 원칙, 권한과 검증 기준을 정의합니다.
+- [Skill 구성](.agents/skills/README.md)은 Engineering·Technical·Lifecycle의 책임과 배치 기준을 설명합니다.
+- [프로젝트 연결](docs/project-connection.md)은 선택적인 로컬 등록과 Jira·Confluence 대상을 설명합니다.
+- [AI-DLC 작업 요청 예시](docs/prompts/quick.md)와 [프로젝트 확인 절차](docs/workflows/project-context.md)는 등록 프로젝트의 Jira·Confluence 흐름에 적용합니다.
 
-작업 범위와 상태는 Jira, 구현·리뷰·검증은 GitHub, 논의와 연결 후보 상태는 Confluence에서 확인합니다. 프로젝트의 `docs/current-task.md`와 `docs/current-work-log.md`는 설계 및 재개에 사용합니다. 월별 개발 일지는 기존 기록으로 보존합니다.
+| 경로 | 책임 |
+| --- | --- |
+| `.agents/skills/` | Codex가 검색하는 저장소 Skill |
+| `.codex/agents/` | Codex 프로젝트 에이전트 정의 |
+| `config/` | 로컬 프로젝트 등록 예시 |
+| `docs/` | 프로젝트 연결과 운영 절차 |
+| `templates/` | 프로젝트 설정과 작업·명세 양식 |
 
-[개발 절차](docs/workflows/development.md) · [프로젝트 사이클](docs/workflows/project-cycle.md) · [Jira·Confluence 절차](docs/providers/jira.md)
+기존 AI-DLC 안정 버전은 [`v1.0.0`](https://github.com/marcel615/ai-dlc/tree/v1.0.0)에서 확인할 수 있습니다.

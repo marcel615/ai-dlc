@@ -5,7 +5,7 @@ description: 승인된 Jira 후보를 최대 2개 정제해 기능 범위와 완
 
 # 백로그 정제
 
-[공통 규칙](../../../AGENTS.md), [통합 조정](../../../docs/workflows/orchestrator.md), [Jira](../../../docs/providers/jira.md), [리뷰 기준](../../../docs/review/orchestrator.md)을 읽는다.
+[공통 규칙](../../../../AGENTS.md), [통합 조정](../../../../docs/workflows/orchestrator.md), [Jira](../../../../docs/providers/jira.md), [리뷰 기준](../../../../docs/review/orchestrator.md)을 읽는다.
 
 1. 지정 후보를 우선하고, 자동 선정에서는 실제 승인 이력·필수 선행 조건·중복·우선순위를 확인해 최대 2개를 고른다. 명시적 사이클은 해당 회차 후보 하나만 처리한다.
 2. 원본 목표와 승인·결정 이력을 보존한다. 공식 원본 URL·SHA와 관련 코드·테스트를 확인해 기능 범위·완료 조건·의존성을 정리한다. 같은 완료 조건의 변경은 후보 키를 유지해 하나의 Task로 관리한다. 독립된 완료 조건을 가진 여러 작업의 상위 완료를 추적할 때만 Jira 절차에 따라 같은 키의 Epic을 사용한다.
