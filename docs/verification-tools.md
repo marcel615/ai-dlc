@@ -55,9 +55,28 @@ if (-not (Get-Command jq.exe -ErrorAction SilentlyContinue)) {
 
 다른 OS에서는 npm이 제공하는 `.bin` 실행 파일과 해당 플랫폼의 [curl](https://curl.se/download.html) 및 [jq](https://jqlang.org/download/) 배포본을 이용한다. 의존성·바이너리·공식 Skill 복사본은 로컬에 설치한다.
 
+## 실행 경로
+
+Codex 세션은 공식 Skill과 이 저장소의 지침을 탐색할 수 있도록 Hansam 저장소에서 시작한다. 대상 프로젝트나 임시 디렉터리는 개별 명령의 작업 디렉터리로 지정한다. 도구 경로는 작업 대상과 별개인 **Hansam의 절대 경로**를 기준으로 새 셸마다 계산한다.
+
+Windows PowerShell에서 Hansam 루트의 절대 경로를 확인한 뒤 다음 명령을 사용한다. Hansam 루트에서라면 `git rev-parse --show-toplevel`로 구할 수 있다.
+
+```powershell
+$hansamRoot = '<Hansam 루트 절대 경로>'
+$verificationTools = Join-Path $hansamRoot 'tools/verification'
+$devtools = (Resolve-Path -LiteralPath (Join-Path $verificationTools 'node_modules/.bin/chrome-devtools.cmd') -ErrorAction Stop).Path
+$playwright = (Resolve-Path -LiteralPath (Join-Path $verificationTools 'node_modules/.bin/playwright-cli.cmd') -ErrorAction Stop).Path
+$jq = (Get-Command jq.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+if (-not $jq) {
+    $jq = (Resolve-Path -LiteralPath (Join-Path $verificationTools 'bin/jq.exe') -ErrorAction Stop).Path
+}
+```
+
+필요한 도구의 경로만 확인한다. 위 경로는 새 셸에서도 같은 방식으로 구할 수 있고, 현재 작업 디렉터리에서 `& $devtools`, `& $playwright`, `& $jq`로 실행한다. 공식 Skill의 명령 예시에도 이 실행 경로를 사용한다. 다른 OS에서는 npm의 `.cmd` 없는 실행 파일을 사용한다.
+
 ## 브라우저
 
-작업 전용 임시 디렉터리와 검증 URL을 정한다. 브라우저의 개인 프로필, 저장된 로그인 상태와 기존 브라우저 연결을 사용하지 않는다. Chrome DevTools CLI는 고정된 배포 버전의 `--sessionId`에 16진수 ID를 지정한다. 그 ID를 모든 명령에 전달한 뒤 동일 세션을 `stop`하고 `status`로 확인한다. 초기 실행 예시는 다음과 같다.
+공식 Skill의 명령 예시에 앞서 이 세션 기준을 적용한다. 작업 전용 임시 디렉터리와 검증 URL을 정하고 새 격리 프로필을 사용한다. Chrome DevTools CLI는 첫 페이지 명령 전에 고정된 배포 버전의 `--sessionId`에 16진수 ID를 지정하고 `start`한다. 그 ID를 모든 명령에 전달한 뒤 성공·실패 모두 동일 세션을 `stop`하고 `status`로 확인한다. 초기 실행 예시는 다음과 같다.
 
 ```powershell
 $evidenceDir = [System.IO.Directory]::CreateTempSubdirectory('hansam-verification-').FullName
@@ -67,10 +86,10 @@ if ($LASTEXITCODE -ne 0) { throw 'Isolated Chrome DevTools session failed to sta
 & $devtools list_pages --sessionId $devtoolsRun --output-format=json
 ```
 
-Playwright CLI는 임시 작업 디렉터리에서 `-s=<실행 ID>` 세션을 만들고 기본 메모리 프로필로 `open --browser=chrome`을 사용한다. 전역 Playwright 설정에 프로필 기본값이 있다면 별도의 설정 파일에 `browser.isolated: true`를 명시하고 적용 설정을 확인한다. `close`와 `delete-data`는 해당 세션에만 실행한다. 명령과 증거 경로는 [Chrome DevTools CLI](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/chrome-devtools-mcp-v1.14.0/docs/cli.md)와 [Playwright CLI](https://playwright.dev/agent-cli/)의 공식 Skill과 도구 도움말을 참고한다.
+Playwright CLI는 임시 작업 디렉터리에서 `-s=<실행 ID>`로 새 세션을 열고 모든 명령에 같은 ID를 전달한다. 작업 전용 설정 파일에 `browser.isolated: true`를 지정하고 `open --browser=chrome --config=<설정 파일>`을 사용한다. 기존 설정이나 환경 변수가 개인 프로필 또는 저장된 로그인 상태를 적용하지 않는지 확인한다. 성공·실패 모두 해당 세션에 `close`와 `delete-data`를 실행한다. 세부 명령은 각 공식 Skill과 CLI 도움말을 참고한다. [Chrome DevTools CLI](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/chrome-devtools-mcp-v1.14.0/docs/cli.md) · [Playwright CLI](https://playwright.dev/agent-cli/)
 
 콘솔 오류나 특정 네트워크 요청을 선별하고 성능 추적은 원인 조사에 필요한 경우 실행한다. 스크린샷은 임시 경로에 저장하고 Codex에서 이미지로 열어 화면을 확인한다.
 
 ## HTTP
 
-임시 작업 디렉터리에서 상태와 본문을 함께 확인한다. Windows의 `curl.exe -q --silent --show-error --fail-with-body --max-time 10 --output response.json --write-out '%{http_code}' URL`은 HTTP 오류 본문을 저장하면서 오류 종료 코드를 반환한다. 별도 명령으로 `jq -er '.result.value' response.json`처럼 필요한 필드만 추출한다. 저장소 전용 jq는 `& $jqFile`로 호출한다. curl 종료 코드, HTTP 상태, JSON의 의미를 각각 대조한다. 헤더와 원본 본문을 증거로 남길 때는 자격 증명과 개인정보를 제외한다.
+임시 작업 디렉터리에서 상태와 본문을 함께 확인한다. Windows의 `curl.exe -q --silent --show-error --fail-with-body --max-time 10 --output response.json --write-out '%{http_code}' URL`은 HTTP 오류 본문을 저장하면서 오류 종료 코드를 반환한다. 별도 명령으로 `& $jq -er '.result.value' response.json`처럼 필요한 필드만 추출한다. curl 종료 코드, HTTP 상태, JSON의 의미를 각각 대조한다. 헤더와 원본 본문을 증거로 남길 때는 자격 증명과 개인정보를 제외한다.
