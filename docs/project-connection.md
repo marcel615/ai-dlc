@@ -6,7 +6,7 @@
 
 이름이나 별칭으로 프로젝트를 지정하려면 [등록 예시](../config/projects.example.yaml)를 `config/projects.local.yaml`로 복사해 실제 값을 입력한다. 파일은 로컬에서 관리한다.
 
-- YAML의 `projects`는 `name`, 선택적인 `aliases`, 절대 경로 `root`를 담은 목록이다. 이름과 별칭은 공백을 제거하고 대소문자를 무시해 비교하며 프로젝트 간 중복을 허용하지 않는다.
+- YAML의 `projects`는 `name`, 선택적인 `aliases`, 절대 경로 `root`를 담은 목록이다. 이름과 별칭의 앞뒤 공백을 제거하고 대소문자를 무시해 비교하며 프로젝트 간 중복을 허용하지 않는다.
 - YAML 파서로 읽고 일치하는 프로젝트 하나를 선택한다. 실제 경로와 `git rev-parse --show-toplevel`을 대조하고 연결 worktree는 같은 저장소인지 확인한다.
 - `config/projects.local.yaml`이 없으면 기존 루트의 `projects.local.yaml`을 읽는다. 둘 다 있으면 `config/projects.local.yaml`을 사용한다.
 - 이름과 경로가 함께 주어지면 같은 프로젝트인지 확인한다. 누락·중복·충돌로 대상이 불명확하면 올바른 대상이 확인될 때까지 해당 작업을 보류한다.

@@ -16,5 +16,6 @@ Hansam은 Codex에서 요구사항 분석, 설계, 구현, 디버깅, 검증을 
 | `config/` | 로컬 프로젝트 등록 예시 |
 | `docs/` | 프로젝트 연결과 운영 절차 |
 | `templates/` | 프로젝트 설정과 작업·명세 양식 |
+| `tools/verification/` | [공통 검증 CLI](docs/verification-tools.md)의 저장소 전용 의존성 |
 
 기존 AI-DLC 안정 버전은 [`v1.0.0`](https://github.com/marcel615/ai-dlc/tree/v1.0.0)에서 확인할 수 있습니다.
