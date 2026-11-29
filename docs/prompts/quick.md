@@ -8,6 +8,7 @@
 | `Example Project 백로그 정제해` 또는 `ABC-123 다시 상세화해` | `backlog-refinement` |
 | `Example Project ABC-123 작업 시작해`, `작업 재개해`, `작업 마무리해` | `task-development` |
 | `Example Project ABC-123 공식 API 계약 변경을 관리해` | `contract-management` |
+| `Example Project에 별도로 진행한 제품 기획 논의를 반영해 줘` | `project-planning` |
 | `Example Project 오늘 논의한 내용 기록해 줘` | `discussion-logging` |
 | `Example Project 사이클 시작`, `사이클 3회 시작`, `사이클 재개` | `development-cycle` |
 
