@@ -1,3 +1,9 @@
 /config/projects.local.yaml
 /projects.local.yaml
 .idea/
+/tools/verification/node_modules/
+/tools/verification/bin/
+/.agents/skills/chrome-devtools-cli/
+/.agents/skills/playwright-cli/
+# Playwright CLI output (may contain credentials)
+.playwright-cli/
