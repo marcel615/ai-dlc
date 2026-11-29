@@ -13,6 +13,7 @@
 - 구현 전에 계약·범위와 필요한 검증을 명확히 한다. 계약 수정은 [계약 관리](../../.agents/skills/lifecycle/contract-management/SKILL.md)로 승인 및 소비자 영향·검증을 확인하고 같은 Task·PR에 담는다. 공식 원본 확인, 사용자 승인이나 확인된 필수 실패를 검증 보류로 우회하지 않는다.
 - [verification](../../.agents/skills/engineering/verification/SKILL.md)으로 수용 조건을 판단하고 [code-review](../../.agents/skills/engineering/code-review/SKILL.md)로 실제 diff를 검토한다. 변경이 인증·인가 동작, 데이터 마이그레이션 또는 여러 모듈의 동작에 영향을 주거나 사용자가 독립 리뷰를 요청하면 구현에 참여하지 않은 [Reviewer](../agent-operation.md)에게 읽기 전용 검토를 맡긴다. 판단에 필요한 범위·권한·설정·기준 SHA·검토 head와 증거를 전달한다. 필수 리뷰가 완료될 때까지 해당 게이트를 보류한다. 사람 리뷰 및 저장소 규칙도 각각 확인한다.
 - 작업 하나당 검토 가능한 PR 하나를 사용한다. 실행 가능한 검사와 리뷰를 마치고 환경상 미검증 항목은 이유·영향·후속 방법·머지 전 필수 여부를 PR에 남긴다. 환경 설정·주입이 막히면 [환경 변수와 비밀값](../../.agents/skills/technical/infrastructure/SKILL.md#환경-변수와-비밀값)을 적용한다. Jira와 PR을 연결한 뒤 실제 상태를 확인한다.
+- 실행 중인 개발 사이클의 작업 브랜치 푸시와 PR 생성·갱신에는 [사이클 위임](development-cycle.md#실행-범위와-위임) 및 [게시 승인 절차](development-cycle.md#게시머지-실행과-환경-승인)를 적용한다. 독립 실행에서는 사용자 요청에 포함된 게시 범위를 따른다.
 - PR 최신 head의 필수 검사, 리뷰, 보호 규칙, 충돌과 지적을 확인한다. 머지 전 필수 검증을 마치지 못했으면 머지와 완료를 보류한다. head가 변경되면 영향받은 검증을 다시 확인한다. 독립 실행의 머지는 사용자에게 맡긴다. 유효한 사이클 위임은 [조건부 머지 기준](development-cycle.md#회차-진행)을 적용한다.
 
 ## 마무리
