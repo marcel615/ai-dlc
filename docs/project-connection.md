@@ -18,8 +18,8 @@
 | 키 | 설정 |
 | --- | --- |
 | `jira` | 사이트의 `site_url`과 `project_key` |
-| `confluence` | `/wiki`를 포함한 `site_url`, `space_key`, 필요한 경우 상위 페이지의 숫자 문자열 `parent_page_id` |
+| `confluence` | `/wiki`를 포함한 `site_url`, `space_key`, 필요한 상위 페이지의 숫자 문자열 `parent_page_id`(기획), `contract_parent_page_id`(계약), `discussion_parent_page_id`(논의) |
 
 연결 계정과 권한은 Codex의 앱·MCP 또는 승인된 CLI에서 관리한다. 설정에는 대상 식별자만 적는다. 외부 작업 전 사이트와 프로젝트 또는 공간을 실제 서비스에서 확인하고, 상위 페이지가 필요할 때는 그 공간에 속하는지 확인한다. 누락·충돌·권한 문제가 있으면 영향을 받는 외부 작업을 보류하고 독립적인 엔지니어링 작업을 계속한다.
 
-AI-DLC Jira 절차의 상태, 공식 명세, 작업 영역 및 연동 설정은 [해당 절차](workflows/project-context.md)에 따라 프로젝트 루트의 `ai-dlc.yaml`에서 확인한다.
+연결 설정이나 명시적 대상 지정이 없으면 해당 외부 서비스를 생략한다. 개발 기준과 공식 원본은 [Lifecycle 프로젝트 확인](workflows/project-context.md)을 따른다.

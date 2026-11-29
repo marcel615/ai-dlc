@@ -12,6 +12,6 @@ Main은 작업에 필요한 Skill을 Codex에서 선택하고 관련 지침만 �
 
 Technical Skill은 기술별 특성·위험과 확인할 동작을 제시한다. 검증 전략 수립, 검사 실행과 결과 판정은 Engineering의 [verification](engineering/verification/SKILL.md)을 적용한다.
 
-기존 Backend·Frontend·Analytics 지침은 Jira Task 절차에 결합되어 있으므로 Lifecycle에 속한다. 운영 흐름은 [AI-DLC 작업 요청 예시](../../docs/prompts/quick.md)를 따른다.
+Lifecycle은 [작업 발굴·정제·개발, 계약·논의, 사이클](../../docs/prompts/quick.md)을 맡는다. 각 Skill은 독립적으로 선택할 수 있다. 기술별 구현·검증과 코드 리뷰는 Engineering·Technical Skill을 적용한다.
 
 Codex의 [저장소 Skill 구성](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills)과 [프로젝트 에이전트 설정](https://learn.chatgpt.com/docs/agent-configuration/subagents#custom-agents)을 사용한다.
