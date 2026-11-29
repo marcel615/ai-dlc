@@ -1,10 +1,31 @@
-# AI-DLC 프로젝트 확인
+# Lifecycle 프로젝트 확인
 
-등록 프로젝트의 Jira Task, 후보, 계약, 논의 및 사이클 절차에 적용한다. [프로젝트 연결](../project-connection.md)로 등록 프로젝트 하나를 찾아 루트와 저장소를 확인한다.
+[프로젝트 연결](../project-connection.md#작업-대상)로 대상 루트와 적용되는 로컬 지침을 확인한다. 이름·별칭을 쓸 때만 등록이 필요하다. 작업마다 필요한 Git·공식 원본·외부 대상만 확인한다.
 
-1. 프로젝트 루트의 [`ai-dlc.yaml` 구성](../../templates/ai-dlc.example.yaml)에서 `schema_version: 3`, `repository`, `default_branch`, `areas`와 요청에 필요한 설정을 확인한다. fetch·push 원격의 `owner/repo`와 원격 기본 브랜치를 대조한다. Git 명령과 설정 확인은 프로젝트 루트에서, 검증 명령은 해당 영역 디렉터리에서 실행한다.
-2. `areas`는 `specs`, `backend`, `frontend`, `analytics` 중 필요한 영역을 사용한다. 경로는 프로젝트 루트의 서로 중첩되지 않는 하위 디렉터리여야 한다. 실제 경로와 Git 루트를 확인하고 중첩 저장소, 경로 이탈, 미등록 영역 또는 로컬 지침 충돌이 있는 작업은 보류한다.
-3. 공식 원본은 설정의 `requirements`와 `contracts`가 지정한 Specs 파일이다. 원격 기본 브랜치의 SHA를 확인하고 관련 원본을 모두 같은 SHA에서 읽는다. 필요한 원본을 확인할 수 없는 작업은 보류한다.
-4. 명세와 코드를 대조해 Task에 필요한 변경·검증 영역을 판단하고 `docs/current-task.md`에 기록한다. 승인된 변경은 하나의 Task·브랜치·PR에 모은다. 기본 브랜치와 `development.protected_branches`에 직접 작업하거나 삭제하지 않는다. GitHub 보호 규칙은 별도로 확인한다.
+## 설정
 
-독립 실행에서 후보 승인, 중요한 프로젝트 결정과 PR 머지는 사용자가 담당한다. 공식 원본 수정은 사용자 승인 또는 유효한 [사이클 위임](project-cycle.md)을 확인한 뒤 같은 Task PR에 반영한다. 재개와 품질 게이트는 [공통 개발 절차](development.md)를 따르고, 외부 작업에는 [Jira·Confluence 절차](../providers/jira.md)를 적용한다. 후보·상세화·계약·논의·사이클의 Skill은 [작업 요청 예시](../prompts/quick.md)에서 확인한다.
+프로젝트 루트의 [`hansam.yaml` 예시](../../templates/hansam.example.yaml)에서 필요한 항목만 사용한다. YAML 매핑으로 읽고 중복 키·잘못된 형식·상충하는 대상을 확인한다. 값이 불분명하면 해당 작업을 보류한다.
+
+| 항목 | 형식과 기본값 |
+| --- | --- |
+| `development.base_branch` | 기준 브랜치 이름. 생략하면 확인한 GitHub 원격 기본 브랜치 |
+| `development.branch_prefix` | 작업 브랜치 접두사. 기본 `codex/` |
+| `development.protected_branches` | 브랜치 이름 목록. 원격 기본·작업 기준 브랜치와 서비스의 보호 규칙도 항상 적용 |
+| `specs.requirements` | 공식 요구사항의 저장소 루트 상대 경로 |
+| `specs.contracts` | 계약 이름과 원본의 저장소 루트 상대 경로를 담은 매핑 |
+| `jira`, `confluence` | [연결 대상](../project-connection.md#외부-도구)과 [Jira 예외](../providers/jira.md#공통-기준) |
+
+현재 작업에 필요한 공식 원본을 확인한다. 설정이 없어도 사용자 지정이나 저장소가 공식 원본으로 명시한 유일한 경로를 확인할 수 있으면 사용한다. 엔지니어링 단독 요청에는 설정을 요구하지 않는다.
+
+## 저장소와 공식 원본
+
+- Git 루트 및 연결 worktree, 작업 트리 상태와 fetch·push 대상이 같은 저장소인지 확인한다. GitHub에서 원격 기본과 선택한 기준 브랜치·보호 규칙을 확인한다. PR은 검증한 기준 브랜치를 대상으로 한다.
+- 관련 공식 요구사항·계약은 원격 기본 브랜치의 같은 최신 SHA에서 읽고 URL·경로·SHA를 남긴다. 기준 브랜치가 기본과 다르고 원본이 달라지면 영향을 확인하고 충돌하는 변경만 보류한다. 루트 밖, 중첩 저장소, Git에 없는 사본·템플릿·미병합 PR은 원본으로 사용하지 않는다.
+- 기술 구성·변경 범위·검증 명령은 대상 코드, 적용 지침, 실행 문서, 빌드 설정과 CI에서 확인하고 명령에 맞는 디렉터리에서 실행한다.
+- Jira는 작업 범위·수용 조건·승인·상태, GitHub는 코드·PR·리뷰·검증, Confluence는 기획·논의·후보 표시를 관리한다. 공식 명세는 Git 저장소의 원본을 따른다.
+
+## 기존 프로젝트 설정 읽기
+
+`hansam.yaml`이 있으면 해당 파일을 사용한다. 파일이 없고 프로젝트가 `ai-dlc.yaml` 버전 3을 사용하면 필요한 값을 읽기 전용으로 해석한다. `default_branch`는 개발 기준 브랜치, `development`는 접두사·보호 목록, `requirements.path`와 `contracts.*.path`는 공식 원본으로 해석한다. 기존 `repository`는 실제 Git 원격과 대조한다. Jira 대상·상태·유형·우선순위 예외와 활성 Confluence의 대상·상위 페이지를 보존한다. `confluence.enabled: false`는 해당 연결 생략으로 해석한다. 운영 설정을 자동으로 쓰거나 혼합하지 않는다.
+
+설정 생성이나 변경이 승인되면 기존 원본 경로·외부 대상·운영 예외를 [새 예시](../../templates/hansam.example.yaml)에 맞추고 실제 서비스와 원격을 읽기 전용으로 다시 대조한다. 대상 프로젝트의 활성 작업 기록, 기존 사이클 상태와 잠금은 그대로 확인한다.

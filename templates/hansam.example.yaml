@@ -1,9 +1,31 @@
-# 프로젝트 루트의 hansam.yaml로 필요한 연결만 복사한다.
+# 프로젝트 루트의 hansam.yaml에 필요한 항목만 둔다.
+development:
+  base_branch: develop
+  branch_prefix: 'codex/'
+  protected_branches: [main, develop]
+
+specs:
+  requirements: specs/requirements.md
+  contracts:
+    api: specs/openapi.yaml
+    authentication: specs/auth-policy.md
+    erd: specs/schema.dbml
+    ui: specs/ui-spec.md
+    # analytics: specs/analytics-spec.md
+
 jira:
   site_url: https://example.atlassian.net
   project_key: EXAMPLE
+  # 공통 기준과 다른 값만 지정한다.
+  # statuses:
+  #   ready: Ready for Development
+  # issue_types:
+  #   candidate: Idea
+  # priority_order: [Urgent, High, Normal, Low]
 
 confluence:
   site_url: https://example.atlassian.net/wiki
   space_key: EXAMPLE
   parent_page_id: '123456'
+  contract_parent_page_id: '234567'
+  discussion_parent_page_id: '345678'
