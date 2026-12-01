@@ -15,10 +15,10 @@
 ## 회차 진행
 
 1. 활동 중인 회차와 작업을 재조회한다. 승인 범위에서 재개할 수 있는 `in_progress`·`in_review` 작업을 신규 착수보다 우선한다. [기존 작업 재개](../providers/jira.md#기존-작업-재개)로 실제 상태와 PR·worktree를 확인한다. 소유권이나 동시 작업 충돌이 해소되지 않으면 신규 착수를 보류한다. 새 작업은 적격 Ready Task, 기존 승인 후보, 적합한 승인 대기 후보 순으로 확인한다. 보류·거절 후보와 완료 회차에 사용한 후보는 제외하며, 조회 실패 시 선정을 보류한다.
-2. 기존 적합 항목이 없으면 [Confluence 논의](../providers/confluence.md#후보-검토)를 우선 보고 [feature-discovery](../../.agents/skills/lifecycle/feature-discovery/SKILL.md)를 활용한다. 이번 회차에 채택하는 후보만 등록·승인한다. 승인 후보와 Ready Task를 포함해 새로 착수할 작업은 정제 또는 착수 판단 전에 [Task 운영 절차의 상세 기획 확인](development.md#착수기록재개)을 적용한다. 구체화가 필요한 경우 [backlog-refinement](../../.agents/skills/lifecycle/backlog-refinement/SKILL.md)를 적용한다.
+2. 기존 적합 항목이 없으면 [Confluence의 후보 검토 근거](../providers/confluence.md#후보-검토)를 우선 보고 [feature-discovery](../../.agents/skills/lifecycle/feature-discovery/SKILL.md)를 활용한다. 이번 회차에 채택하는 후보만 등록·승인한다. 승인 후보와 Ready Task를 포함해 새로 착수할 작업은 정제 또는 착수 판단 전에 [Task 운영 절차의 상세 기획 확인](development.md#착수기록재개)을 적용한다. 구체화가 필요한 경우 [backlog-refinement](../../.agents/skills/lifecycle/backlog-refinement/SKILL.md)를 적용한다.
 3. 신규 착수 전 미결 사항과 필수 선행 조건이 해결됐는지, 재개할 작업이나 충돌이 새로 생기지 않았는지 확인한다. Epic은 실제 자식 관계와 선행 순서를 대조해 Task마다 이 조건과 필요한 전환을 확인한다. 정상적인 전환이 가능하고 위임이 유효한 구현 Task만 `ready`로 옮긴다. 이미 Ready인 Task에는 전환을 반복하지 않는다. 실제 `ready` 상태를 확인한 뒤 [task-development](../../.agents/skills/lifecycle/task-development/SKILL.md)로 착수한다. 전환 결과가 불명확하면 먼저 재조회하며, Ready가 확인되지 않으면 착수를 보류한다.
 4. 머지 직전 해당 회차와의 연결, 실제 최신 PR head, 기준 브랜치, 검증·필수 사람 리뷰·보호 조건과 위임을 확인한다. 검증한 head SHA를 머지 요청의 조건으로 전달한다. 바뀐 head는 재검증한다. 정상적인 조건부 머지 경로가 없거나 권한이 없으면 사용자 머지를 기다린다. 실제 머지 및 공식 반영을 재조회하고 해당 Task만 마무리한다.
-5. 완료한 Task의 실제 머지·상태·수용 조건을 확인하고 [작업 브랜치를 정리한다](development.md#마무리). Epic은 필요한 모든 Task의 완료 및 통합 검증·기능 수용 조건을 확인한 뒤 실제 상위 작업을 완료한다. 자식 완료율이나 자동 전환은 완료 판정의 근거로 충분하지 않다. 회차 후보의 [기존 논의 상태](../providers/confluence.md#작업-완료-상태-반영)를 확인하고 실제 회차 완료를 저장한 뒤 다음 회차로 진행한다.
+5. 완료한 Task의 실제 머지·상태·수용 조건을 확인하고 [작업 브랜치를 정리한다](development.md#마무리). Epic은 필요한 모든 Task의 완료 및 통합 검증·기능 수용 조건을 확인한 뒤 실제 상위 작업을 완료한다. 자식 완료율이나 자동 전환은 완료 판정의 근거로 충분하지 않다. 회차 후보의 [완료 상태 반영](../providers/confluence.md#작업-완료-상태-반영)을 확인하고 실제 회차 완료를 저장한 뒤 다음 회차로 진행한다.
 
 ## 게시·머지 실행과 환경 승인
 

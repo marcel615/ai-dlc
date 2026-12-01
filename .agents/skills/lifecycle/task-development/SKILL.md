@@ -9,4 +9,4 @@ description: Jira Task의 착수, 구현, 검증, 리뷰, PR, 실제 머지 후 
 
 - 한 Task의 수용 조건에 필요한 계약·구현·검증은 같은 브랜치와 PR에 모은다. 기술 판단에는 필요한 Engineering·Technical Skill을 선택하고 Main이 위험도에 맞게 검증과 독립 리뷰를 판단한다.
 - 프로젝트의 `docs/current-task.md`에 실제 작업을 이어가는 데 필요한 설계·결정·검증·진행 상태를 남긴다. Jira·GitHub의 현재 상태와 최신 PR head는 서비스에서 확인한다.
-- 승인과 검증, 필수 리뷰·머지 조건을 확인한다. 실제 머지 확인 후에만 완료 처리하며, 독립적인 프로젝트 개선점은 [논의 기록](../discussion-logging/SKILL.md)과 연결한다.
+- 승인과 검증, 필수 리뷰·머지 조건을 확인한다. 실제 머지 확인 후에만 완료 처리하며, 독립적인 프로젝트 개선점은 [개발 및 개선 기록](../development-feedback/SKILL.md)과 연결한다.
