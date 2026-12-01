@@ -34,7 +34,7 @@
 
 기본 프로젝트 작업 트리의 `.hansam-cycle/project-cycle.json`을 사용한다. 등록은 선택 사항이며, 연결 worktree에서는 `git worktree list`와 Git 공통 디렉터리를 대조해 같은 기본 작업 트리를 찾는다. 상태와 잠금은 로컬 Git 제외(`git rev-parse --git-path info/exclude`로 확인)로 관리하고, 생성 전에 `git check-ignore`와 추적 여부를 확인한다. 이미 적용되는 제외 규칙이 있으면 재사용한다. 사이클 상태는 `docs/current-task.md`와 별도로 저장한다. 경로가 준비되기 전에는 외부 변경을 보류한다.
 
-이 디렉터리에는 `project-cycle.json`, `project-cycle.lock`, 상태를 원자적으로 갱신하는 데 사용하는 고유 임시 파일만 둔다. 완료 상태는 다음 실행을 시작할 때까지 같은 파일에 보존한다. 새 실행은 잠금을 잡고, 기존 상태가 있으면 직전 실행의 완료를 확인한 뒤 해당 파일을 교체한다. 완료 상태를 별도 파일로 복사하지 않는다.
+이 디렉터리에는 `project-cycle.json`, `project-cycle.lock`, 상태와 잠금을 원자적으로 갱신하는 데 사용하는 임시 파일만 둔다. 완료 상태는 다음 실행을 시작할 때까지 같은 파일에 보존한다. 새 실행은 잠금을 잡고, 기존 상태가 있으면 직전 실행의 완료를 확인한 뒤 해당 파일을 교체한다. 완료 상태를 별도 파일로 복사하지 않는다.
 
 같은 프로젝트의 실행은 한 번에 하나만 유지한다. 상태 옆 잠금 파일을 배타적으로 생성하고 실행 소유자(세션·실행 ID), 호스트와 취득 시각을 기록한다. 정상 종료·대기 시 상태를 저장한 뒤 소유자가 자기 잠금을 해제한다. 강제 종료 후 잠금이 남으면 소유 세션을 조회해 해당 실행의 종료와 경쟁 없는 복구를 확인한 뒤 배타적으로 인수한다. 오래된 시각이나 재개 요청만으로 잠금을 인수하지 않는다. 소유 상태가 불명확하면 원래 세션에서 확인할 수 있게 잠금 근거를 보고한다. 진행 중인 상태에서 시작을 다시 요청받으면 기존 실행을 교체하지 않고 그 상태를 알린다.
 
@@ -45,3 +45,34 @@
 `<프로젝트> 사이클 재개`는 저장된 실행을 읽고 현재 설정·위임 및 실제 이슈·PR·Git 기준을 다시 확인한다. 기존 형식의 진행 중 상태는 복구에 필요한 필드를 보존해서 재개하고, 간소화된 필드는 새 실행부터 적용한다. 중단 직전 변경의 결과가 불명확하면 Jira 작업 키·기존 Candidate ID·PR 브랜치 등 기존 식별자로 조회한 뒤 처리한다. 이미 머지된 PR은 마무리부터 진행한다. 누락 설정·입력은 다시 확인하고, 변경된 기준으로 무효화된 게이트만 재검증한다. 상태가 없거나 손상됐거나 동일 실행을 확인할 수 없으면 추정으로 기존 상태를 교체하지 않는다.
 
 대기 조건과 관계없는 단계·역할을 먼저 마친다. 이후 필요한 입력과 남은 게이트, 완료 회차 수, 후보·이슈·PR, 재개 명령을 보고한다. 실패한 체크를 확인하고 범위 안에서 수정·재검증하며, 필요한 권한·사람 리뷰·비밀값을 얻을 수 없거나 재시도 결과를 확인할 수 없으면 해당 지점에서 대기한다.
+
+### 상태 CLI
+
+Hansam의 [cycle-state.mjs](../../.agents/skills/lifecycle/development-cycle/scripts/cycle-state.mjs)를 Node.js 22.12 이상에서 실행한다. 각 명령은 stdout으로 JSON 결과를 반환한다. 종료 코드가 0이 아니면 상태를 확인하고 원인을 해결한 뒤에만 관련 외부 작업을 진행한다. 한 소유 세션 안에서도 상태 명령은 순서대로 실행한다.
+
+준비 시 기본 worktree의 Git 제외를 확인한다. 적용되는 규칙이 없으면 `git -C <기본-worktree> rev-parse --git-path info/exclude`가 가리키는 로컬 파일에 `/.hansam-cycle/`를 추가한다. CLI는 추적 중인 파일이나 제외되지 않은 상태·잠금·임시 파일 경로에서 쓰기를 거부한다. 입력 경로는 확인된 프로젝트의 기본 또는 연결 worktree 루트다.
+
+```powershell
+$cycleCli = Join-Path $hansamRoot '.agents/skills/lifecycle/development-cycle/scripts/cycle-state.mjs'
+node $cycleCli $projectWorktree status
+$initialState | ConvertTo-Json -Depth 20 -Compress | node $cycleCli $projectWorktree start $sessionId
+$patch | ConvertTo-Json -Depth 20 -Compress | node $cycleCli $projectWorktree save $ownerToken
+node $cycleCli $projectWorktree release $ownerToken
+node $cycleCli $projectWorktree resume $sessionId $runId
+node $cycleCli $projectWorktree recover $sessionId $observedFingerprint
+```
+
+| 명령 | 동작 |
+| --- | --- |
+| `status` | 기본 worktree와 현재 상태, 잠금 소유 정보와 관찰한 잠금의 지문을 조회한다. |
+| `start` | stdin으로 새 실행의 JSON을 받는다. `version: 1`, 새 `runId`, 시작 `stage`, 양의 `requested`, `completed: 0`이 필요하다. 이전 상태가 없거나 완료된 경우 새 상태를 저장한다. |
+| `save` | stdin으로 전달된 JSON 객체를 현재 상태에 최상위 필드 단위로 반영한다. 하위 객체는 값 전체를 전달한다. 생략한 필드는 보존되며 미결 작업을 해소하면 `pendingOperation: null`을 전달한다. |
+| `release` | 대기 또는 완료 상태를 저장한 뒤 해당 소유자의 잠금을 해제한다. |
+| `resume` | 잠금이 해제된 미완료 실행을 기존 `runId`로 확보하고 상태를 반환한다. |
+| `recover` | 강제 종료된 소유자의 잠금만, `status`에서 확인한 지문과 일치할 때 인수한다. 호출 전 Main이 기존 세션의 종료와 안전한 인수 조건을 확인한다. |
+
+`sessionId`에는 실제 소유 세션을 다시 조회할 수 있는 ID를 사용한다. `start`·`resume`·`recover`가 반환한 `lock.token`을 같은 소유 세션에서 `save`와 `release`의 인수로 사용한다. `status`의 지문은 관찰 이후 잠금이 바뀌었는지 확인하는 비교값이다. 재개 전에 실행 위임과 외부 상태를 별도로 확인한다.
+
+인수 후 상태가 잠금의 실행과 일치하는 미완료 상태이면 Jira·PR·Git의 실제 결과를 대조해 이어간다. 강제 종료가 초기 상태 저장 전이나 완료 후 잠금 해제 전에 발생했으면 인수한 잠금을 해제하고 상태를 다시 조회한다. 손상된 상태는 보존한다. 인수 도중 중단되어 갱신용 임시 파일이 남으면 그 인수 실행이 종료됐고 기존 잠금 지문과 용도가 일치하는지 확인한 뒤 해당 임시 파일만 정리한다. 소유 세션 또는 임시 파일 용도를 확인할 수 없으면 작업을 보류한다.
+
+CLI 검증은 Hansam 루트에서 `node --test .agents/skills/lifecycle/development-cycle/scripts/cycle-state.test.mjs`로 실행한다. 테스트는 별도의 임시 Git 저장소와 연결 worktree를 사용한다.

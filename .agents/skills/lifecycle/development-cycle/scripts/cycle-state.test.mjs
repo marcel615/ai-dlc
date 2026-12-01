@@ -1,0 +1,224 @@
+import assert from 'node:assert/strict';
+import { execFile, execFileSync, spawnSync } from 'node:child_process';
+import {
+  appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync,
+  readdirSync, realpathSync, rmSync, writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+
+const cli = fileURLToPath(new URL('./cycle-state.mjs', import.meta.url));
+const runAsync = promisify(execFile);
+
+function cycle(runId, overrides = {}) {
+  return { version: 1, runId, requested: 1, completed: 0, stage: 'selection', ...overrides };
+}
+
+function fixture(t, { linked = false, ignored = true } = {}) {
+  const parent = realpathSync.native(tmpdir());
+  const directory = mkdtempSync(join(parent, 'hansam-cycle-test-'));
+  t.after(() => {
+    assert.equal(dirname(realpathSync.native(directory)), parent);
+    rmSync(directory, { recursive: true, force: true });
+  });
+
+  const primary = join(directory, 'primary space');
+  const worktree = join(directory, 'linked space');
+  mkdirSync(primary);
+  const git = (...args) => execFileSync('git', args, { cwd: primary, encoding: 'utf8', windowsHide: true });
+  git('init', '-q');
+  if (ignored) appendFileSync(join(primary, '.git', 'info', 'exclude'), '\n/.hansam-cycle/\n');
+  if (linked) {
+    git('-c', 'user.name=Cycle Test', '-c', 'user.email=cycle@example.invalid',
+      '-c', 'commit.gpgsign=false', 'commit', '-q', '--allow-empty', '-m', 'fixture');
+    git('worktree', 'add', '-q', '--detach', worktree);
+  }
+  const stateDir = join(primary, '.hansam-cycle');
+  return {
+    primary, worktree, git, directory, stateDir,
+    statePath: join(stateDir, 'project-cycle.json'),
+    lockPath: join(stateDir, 'project-cycle.lock'),
+  };
+}
+
+function invoke(worktree, args, input, nodeArgs = []) {
+  const result = spawnSync(process.execPath, [...nodeArgs, cli, worktree, ...args], {
+    encoding: 'utf8', input: input === undefined ? undefined : JSON.stringify(input), windowsHide: true,
+  });
+  if (result.error) throw result.error;
+  return result;
+}
+
+function ok(worktree, args, input) {
+  const result = invoke(worktree, args, input);
+  assert.equal(result.status, 0, result.stderr);
+  return JSON.parse(result.stdout);
+}
+
+function rejected(worktree, args, message, input) {
+  const result = invoke(worktree, args, input);
+  assert.equal(result.status, 1, result.stdout);
+  assert.match(result.stderr, message);
+}
+
+async function compete(worktree, args) {
+  try {
+    const result = await runAsync(process.execPath, [cli, worktree, ...args], { windowsHide: true });
+    return { result: JSON.parse(result.stdout) };
+  } catch (error) {
+    assert.equal(error.code, 1);
+    return { error: error.stderr };
+  }
+}
+
+test('start, save, finish and start again without backing up the completed state', (t) => {
+  const { primary, stateDir } = fixture(t);
+  const initial = cycle('first', { requested: 2, project: '한샘' });
+  const started = ok(primary, ['start', 'session-1'], initial);
+  assert.equal(started.lock.sessionId, 'session-1');
+  assert.ok(started.lock.host && started.lock.acquiredAt);
+  const token = started.lock.token;
+
+  const pending = { type: 'transition', issue: 'EX-4', expected: 'Ready' };
+  ok(primary, ['save', token], { pendingOperation: pending });
+  const status = ok(primary, ['status']);
+  assert.deepEqual(status.state.pendingOperation, pending);
+  assert.equal(status.state.project, '한샘');
+  assert.equal(status.lock.token, undefined);
+  rejected(primary, ['save', token], /pending operation/, { stage: 'complete' });
+  ok(primary, ['save', token], { stage: 'complete', completed: 1, pendingOperation: null });
+  ok(primary, ['release', token]);
+
+  assert.equal(ok(primary, ['status']).state.completed, 1);
+  const next = ok(primary, ['start', 'session-2'], cycle('second'));
+  assert.equal(next.state.runId, 'second');
+  assert.deepEqual(readdirSync(stateDir).sort(), ['project-cycle.json', 'project-cycle.lock']);
+});
+
+test('deny another owner and resume the exact saved run across worktrees', (t) => {
+  const { primary, worktree, statePath } = fixture(t, { linked: true });
+  const pending = { type: 'push', branch: 'feature/EX-1', expectedHead: 'abcdef' };
+  const first = ok(worktree, ['start', 'session-1'], cycle('original', { pendingOperation: pending }));
+  assert.equal(ok(primary, ['status']).primaryWorktree, realpathSync.native(primary));
+  assert.equal(existsSync(join(worktree, '.hansam-cycle')), false);
+
+  rejected(primary, ['start', 'session-2'], /lock already exists/, cycle('different'));
+  rejected(primary, ['resume', 'session-2', 'original'], /lock already exists/);
+  rejected(primary, ['save', 'other-token'], /another owner/, { stage: 'replacement' });
+  rejected(primary, ['release', 'other-token'], /another owner/);
+  ok(primary, ['release', first.lock.token]);
+
+  rejected(worktree, ['start', 'session-2'], /unfinished cycle exists/, cycle('different'));
+  rejected(worktree, ['resume', 'session-2', 'different'], /No unfinished state matches/);
+  const resumed = ok(worktree, ['resume', 'session-2', 'original']);
+  assert.deepEqual(resumed.state.pendingOperation, pending);
+  assert.notEqual(resumed.lock.token, first.lock.token);
+  rejected(primary, ['save', first.lock.token], /another owner/, { stage: 'replacement' });
+  rejected(primary, ['save', resumed.lock.token], /identity/, { runId: 'replacement' });
+  assert.equal(JSON.parse(readFileSync(statePath, 'utf8')).runId, 'original');
+});
+
+test('recover a legacy lock and retain all unfinished state, including unknown fields', async (t) => {
+  const { primary, worktree, stateDir, statePath, lockPath } = fixture(t, { linked: true });
+  mkdirSync(stateDir);
+  const legacy = cycle('legacy', {
+    stage: 'publication',
+    pendingOperation: { type: 'push', branch: 'feature/EX-1' },
+    legacyDetail: { key: 'EX-1' },
+  });
+  writeFileSync(statePath, '\uFEFF' + JSON.stringify(legacy));
+  writeFileSync(lockPath, '\uFEFF' + JSON.stringify({ runId: 'legacy', host: 'old-host', acquiredAt: '2020-01-01' }));
+
+  rejected(worktree, ['resume', 'session-1', 'legacy'], /lock already exists/);
+  const { lock } = ok(primary, ['status']);
+  const attempts = await Promise.all([
+    compete(primary, ['recover', 'session-1', lock.fingerprint]),
+    compete(worktree, ['recover', 'session-2', lock.fingerprint]),
+  ]);
+  assert.equal(attempts.filter((attempt) => attempt.result).length, 1);
+  const owner = attempts.find((attempt) => attempt.result).result.lock;
+  assert.match(attempts.find((attempt) => attempt.error).error, /lock changed|staging file already exists/);
+  rejected(primary, ['recover', 'session-3', lock.fingerprint], /lock changed/);
+  assert.deepEqual(ok(primary, ['status']).state, legacy);
+
+  const saved = ok(worktree, ['save', owner.token], { stage: 'verification' });
+  assert.deepEqual(saved.state.legacyDetail, legacy.legacyDetail);
+  assert.deepEqual(saved.state.pendingOperation, legacy.pendingOperation);
+  assert.deepEqual(readdirSync(stateDir).sort(), ['project-cycle.json', 'project-cycle.lock']);
+});
+
+test('simultaneous resume has one winner and preserves the state', async (t) => {
+  const { primary, worktree } = fixture(t, { linked: true });
+  const state = cycle('shared');
+  const owner = ok(primary, ['start', 'old-session'], state).lock;
+  ok(primary, ['release', owner.token]);
+
+  const results = await Promise.all([
+    compete(primary, ['resume', 'session-1', state.runId]),
+    compete(worktree, ['resume', 'session-2', state.runId]),
+  ]);
+  assert.equal(results.filter((attempt) => attempt.result).length, 1);
+  assert.match(results.find((attempt) => attempt.error).error, /lock already exists/);
+  assert.deepEqual(ok(primary, ['status']).state, state);
+});
+
+test('failed state replacement leaves the committed state and active owner intact', (t) => {
+  const { primary, directory, stateDir, statePath } = fixture(t);
+  const owner = ok(primary, ['start', 'session-1'], cycle('update-fails')).lock;
+  const previous = readFileSync(statePath);
+  const preload = join(directory, 'fail-rename.cjs');
+  writeFileSync(preload, `
+    const fs = require('node:fs');
+    const rename = fs.renameSync;
+    fs.renameSync = (source, destination) => {
+      if (destination.endsWith('project-cycle.json')) throw new Error('injected state rename failure');
+      return rename(source, destination);
+    };
+    require('node:module').syncBuiltinESMExports();
+  `);
+  const result = invoke(primary, ['save', owner.token], { stage: 'changed' }, ['--require', preload]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /injected state rename failure/);
+  assert.deepEqual(readFileSync(statePath), previous);
+  assert.deepEqual(readdirSync(stateDir).sort(), ['project-cycle.json', 'project-cycle.lock']);
+  ok(primary, ['save', owner.token], { stage: 'changed' });
+});
+
+test('recover a lock left before initial state save without creating a cycle', (t) => {
+  const { primary, stateDir, lockPath } = fixture(t);
+  mkdirSync(stateDir);
+  writeFileSync(lockPath, JSON.stringify({ runId: 'interrupted', sessionId: 'old-session' }));
+  const status = ok(primary, ['status']);
+  assert.equal(status.state, null);
+  const staged = join(stateDir, `project-cycle-recover-${status.lock.fingerprint}.tmp`);
+  writeFileSync(staged, JSON.stringify({ runId: 'interrupted', sessionId: 'interrupted-recovery' }));
+  rejected(primary, ['recover', 'second-recovery', status.lock.fingerprint], /staging file already exists/);
+  assert.equal(ok(primary, ['status']).lock.fingerprint, status.lock.fingerprint);
+
+  rmSync(staged);
+  const recovered = ok(primary, ['recover', 'new-session', status.lock.fingerprint]);
+  rejected(primary, ['save', recovered.lock.token], /No unfinished state matches/, { stage: 'changed' });
+  ok(primary, ['release', recovered.lock.token]);
+  assert.deepEqual(readdirSync(stateDir), []);
+});
+
+test('refuse corrupt state, unignored and tracked paths', (t) => {
+  const { primary, stateDir, statePath, lockPath, git } = fixture(t, { ignored: false });
+  assert.equal(ok(primary, ['status']).state, null);
+  rejected(primary, ['start', 'session-1'], /Git must ignore/, cycle('invalid'));
+  assert.equal(existsSync(stateDir), false);
+
+  mkdirSync(stateDir);
+  writeFileSync(statePath, 'invalid JSON');
+  git('add', '.hansam-cycle/project-cycle.json');
+  rejected(primary, ['start', 'session-1'], /tracked files/, cycle('invalid'));
+  git('rm', '--cached', '.hansam-cycle/project-cycle.json');
+  appendFileSync(join(primary, '.git', 'info', 'exclude'), '\n/.hansam-cycle/\n');
+  rejected(primary, ['start', 'session-1'], /Invalid JSON/, cycle('invalid'));
+  rejected(primary, ['resume', 'session-1', 'invalid'], /Invalid JSON/);
+  assert.equal(readFileSync(statePath, 'utf8'), 'invalid JSON');
+  assert.equal(existsSync(lockPath), false);
+});
