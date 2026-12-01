@@ -26,5 +26,5 @@ jira:
 confluence:
   site_url: https://example.atlassian.net/wiki
   space_key: EXAMPLE
-  planning_parent_page_id: '123456'
-  discussion_parent_page_id: '345678'
+  project_records_parent_page_id: '345678'
+  task_refinement_parent_page_id: '123456'

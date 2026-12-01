@@ -4,6 +4,8 @@
 
 프로젝트는 경로만으로 지정할 수 있으며 프로젝트 등록과 외부 도구 설정은 선택 사항이다. 경로가 주어지면 실제 경로와 적용되는 로컬 지침을 먼저 확인한다. Git 프로젝트에서는 Git 루트와 작업 트리를 확인한다. 별도 저장소를 Hansam에서 작업할 때는 대상 저장소 루트부터 변경 디렉터리까지 적용되는 `AGENTS.override.md` 또는 `AGENTS.md`를 확인한다. 개발·검증 기준은 대상 프로젝트의 코드, 테스트, 실행 설정과 CI에서 찾는다.
 
+프로젝트 고유 지침을 작성할 때는 [AGENTS.md 예시](../templates/AGENTS.example.md)를 선택적으로 참고할 수 있다. 필요한 항목에 프로젝트에서 합의한 내용을 적고 기존 문서가 있으면 경로를 연결한다.
+
 이름이나 별칭으로 프로젝트를 지정하려면 [등록 예시](../config/projects.example.yaml)를 `config/projects.local.yaml`로 복사해 실제 값을 입력한다. 파일은 로컬에서 관리한다.
 
 - YAML의 `projects`는 `name`, 선택적인 `aliases`, 절대 경로 `root`를 담은 목록이다. 이름과 별칭의 앞뒤 공백을 제거하고 대소문자를 무시해 비교하며 프로젝트 간 중복을 허용하지 않는다.
@@ -18,7 +20,7 @@
 | 키 | 설정 |
 | --- | --- |
 | `jira` | 사이트의 `site_url`과 `project_key` |
-| `confluence` | `/wiki`를 포함한 `site_url`, `space_key`, 필요한 상위 페이지의 숫자 문자열 `planning_parent_page_id`(기획 및 설계), `discussion_parent_page_id`(논의) |
+| `confluence` | `/wiki`를 포함한 `site_url`, `space_key`, `project_records_parent_page_id`(프로젝트 기록), `task_refinement_parent_page_id`(작업 상세화 및 설계 기록). 페이지 ID는 숫자 문자열로 지정한다. |
 
 연결 계정과 권한은 Codex의 앱·MCP 또는 승인된 CLI에서 관리한다. 설정에는 대상 식별자만 적는다. 외부 작업 전 사이트와 프로젝트 또는 공간을 실제 서비스에서 확인하고, 상위 페이지가 필요할 때는 그 공간에 속하는지 확인한다. 누락·충돌·권한 문제가 있으면 영향을 받는 외부 작업을 보류하고 독립적인 엔지니어링 작업을 계속한다.
 
