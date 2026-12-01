@@ -88,7 +88,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Isolated Chrome DevTools session failed to sta
 
 Playwright CLI는 임시 작업 디렉터리에서 `-s=<실행 ID>`로 새 세션을 열고 모든 명령에 같은 ID를 전달한다. 작업 전용 설정 파일에 `browser.isolated: true`를 지정하고 `open --browser=chrome --config=<설정 파일>`을 사용한다. 기존 설정이나 환경 변수가 개인 프로필 또는 저장된 로그인 상태를 적용하지 않는지 확인한다. 성공·실패 모두 해당 세션에 `close`와 `delete-data`를 실행한다. 세부 명령은 각 공식 Skill과 CLI 도움말을 참고한다. [Chrome DevTools CLI](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/chrome-devtools-mcp-v1.14.0/docs/cli.md) · [Playwright CLI](https://playwright.dev/agent-cli/)
 
-콘솔 오류나 특정 네트워크 요청을 선별하고 성능 추적은 원인 조사에 필요한 경우 실행한다. 스크린샷은 임시 경로에 저장하고 Codex에서 이미지로 열어 화면을 확인한다.
+콘솔 오류나 특정 네트워크 요청을 선별하고 성능 추적은 원인 조사에 필요한 경우 실행한다. 스크린샷은 임시 경로에 저장하고 Codex에서 이미지로 열어 화면을 확인한다. 출력의 보존과 정리는 [실행과 증거](../.agents/skills/engineering/verification/references/runtime-evidence.md)를 따른다.
 
 ## HTTP
 
