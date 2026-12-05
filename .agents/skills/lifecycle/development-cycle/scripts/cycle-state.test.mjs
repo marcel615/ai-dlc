@@ -64,6 +64,75 @@ function rejected(worktree, args, message, input) {
   assert.match(result.stderr, message);
 }
 
+const request = { evidence: '사용자 요청 · 예제 프로젝트 사이클 2회 시작' };
+
+test('independent sessions complete exactly one round each on the same run', async (t) => {
+  const { primary, worktree } = fixture(t, { linked: true });
+  const { lock } = ok(primary, ['start', 'manager'], cycle('batch', { requested: 2 }));
+  const first = ok(primary, ['dispatch', lock.token], request);
+  assert.equal(first.roundDispatch.number, 1);
+  assert.match(first.prompt, /사이클 2회 시작/);
+  assert.equal(existsSync(JSON.parse(first.prompt.split('\n').at(-1)).workflow), true);
+  rejected(primary, ['save', lock.token], /active round session/, { completed: 1 });
+  ok(primary, ['release', lock.token]);
+  rejected(primary, ['claim', 'manager', 'batch', first.roundDispatch.id], /managing session/);
+
+  const claims = await Promise.all(['first-a', 'first-b'].map((id) =>
+    compete(worktree, ['claim', id, 'batch', first.roundDispatch.id])));
+  const winners = claims.filter((claim) => claim.result);
+  assert.equal(winners.length, 1);
+  const firstLock = winners[0].result.lock;
+  rejected(primary, ['dispatch', firstLock.token], /cannot dispatch/, request);
+  rejected(primary, ['save', firstLock.token], /completed round/, { completed: 2, stage: 'complete' });
+  ok(primary, ['save', firstLock.token], { completed: 1, stage: 'round-boundary' });
+  ok(primary, ['release', firstLock.token]);
+
+  const resumed = ok(primary, ['resume', 'manager', 'batch']);
+  const second = ok(primary, ['dispatch', resumed.lock.token], request);
+  ok(primary, ['release', resumed.lock.token]);
+  assert.equal(second.roundDispatch.number, 2);
+  rejected(primary, ['claim', 'late-first', 'batch', first.roundDispatch.id], /stale/);
+  const worker = ok(worktree, ['claim', 'second', 'batch', second.roundDispatch.id]);
+  assert.equal(worker.state.stage, 'selection');
+  ok(primary, ['save', worker.lock.token], { completed: 2, stage: 'complete' });
+  ok(primary, ['release', worker.lock.token]);
+  const { state, lock: remainingLock } = ok(primary, ['status']);
+  assert.equal(remainingLock, null);
+  assert.equal(state.completed, 2);
+  assert.equal(state.stage, 'complete');
+});
+
+test('interruption preserves pending work when a recovered round is reissued', (t) => {
+  const { primary } = fixture(t);
+  const { lock } = ok(primary, ['start', 'manager'], cycle('batch', { requested: 2 }));
+  const abandoned = ok(primary, ['dispatch', lock.token], request).roundDispatch;
+  const issued = ok(primary, ['dispatch', lock.token], request).roundDispatch;
+  ok(primary, ['release', lock.token]);
+  rejected(primary, ['claim', 'late', 'batch', abandoned.id], /stale/);
+  const interrupted = ok(primary, ['claim', 'first', 'batch', issued.id]);
+  const pendingOperation = { type: 'merge', pr: 17, head: 'abcdef' };
+  ok(primary, ['save', interrupted.lock.token], { stage: 'merge', pendingOperation });
+  rejected(primary, ['save', interrupted.lock.token], /completed round/,
+    { stage: 'round-boundary', completed: 1 });
+  const status = ok(primary, ['status']);
+  const recovered = ok(primary, ['recover', 'new-manager', status.lock.fingerprint]);
+  const replacement = ok(primary, ['dispatch', recovered.lock.token], request).roundDispatch;
+  ok(primary, ['release', recovered.lock.token]);
+  rejected(primary, ['claim', 'first', 'batch', issued.id], /stale/);
+  const retry = ok(primary, ['claim', 'replacement', 'batch', replacement.id]);
+  assert.equal(retry.state.completed, 0);
+  assert.equal(retry.state.stage, 'merge');
+  assert.deepEqual(retry.state.pendingOperation, pendingOperation);
+});
+
+test('a single round uses the original lifecycle', (t) => {
+  const { primary } = fixture(t);
+  const { lock } = ok(primary, ['start', 'one'], cycle('single'));
+  rejected(primary, ['dispatch', lock.token], /multi-round/, request);
+  ok(primary, ['save', lock.token], { completed: 1, stage: 'complete' });
+  ok(primary, ['release', lock.token]);
+});
+
 async function compete(worktree, args) {
   try {
     const result = await runAsync(process.execPath, [cli, worktree, ...args], { windowsHide: true });

@@ -6,10 +6,13 @@ import {
 } from 'node:fs';
 import { hostname } from 'node:os';
 import { basename, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const usage = `Usage: node cycle-state.mjs <project-worktree> status
        node cycle-state.mjs <project-worktree> start <session-id> < initial-state.json
        node cycle-state.mjs <project-worktree> resume <session-id> <run-id>
+       node cycle-state.mjs <project-worktree> dispatch <owner-token> < request-evidence.json
+       node cycle-state.mjs <project-worktree> claim <session-id> <run-id> <dispatch-id>
        node cycle-state.mjs <project-worktree> recover <session-id> <observed-lock-fingerprint>
        node cycle-state.mjs <project-worktree> save <owner-token> < state-patch.json
        node cycle-state.mjs <project-worktree> release <owner-token>`;
@@ -128,6 +131,15 @@ function validateState(state) {
   if (state.stage === 'complete' && state.pendingOperation != null) {
     fail('A complete cycle cannot have a pending operation');
   }
+  if (Object.hasOwn(state, 'roundDispatch')) {
+    const round = state.roundDispatch;
+    if (!round || !isText(round.id) || !isText(round.issuedBy)
+        || (round.claimedBy !== null && !isText(round.claimedBy))
+        || !Number.isSafeInteger(round.number) || round.number < 1 || round.number > state.requested
+        || round.number < state.completed || round.number > state.completed + 1) {
+      fail('Invalid cycle state: invalid round handoff');
+    }
+  }
   return state;
 }
 
@@ -206,6 +218,7 @@ function replaceState(paths, state, token) {
 function start(paths, sessionId, state) {
   validateState(state);
   if (state.stage === 'complete' || state.completed !== 0) fail('Start requires a new, unfinished cycle');
+  if (Object.hasOwn(state, 'roundDispatch')) fail('Use dispatch to create a handoff');
 
   const lock = acquire(paths, state.runId, sessionId);
   try {
@@ -228,6 +241,57 @@ function resume(paths, sessionId, runId) {
       fail('No unfinished state matches this runId');
     }
     return { lock, state };
+  } catch (error) {
+    release(paths, lock.token);
+    throw error;
+  }
+}
+
+function dispatch(paths, token, request) {
+  const lock = assertOwner(paths, token);
+  const state = readState(paths);
+  if (!state || state.runId !== lock.runId || state.stage === 'complete'
+      || state.requested < 2 || state.completed >= state.requested) {
+    fail('Dispatch requires an unfinished multi-round cycle');
+  }
+  if (!isText(request.evidence)) fail('Dispatch requires verified user request evidence');
+  if (state.roundDispatch?.claimedBy === lock.sessionId) {
+    fail('A round session cannot dispatch another round');
+  }
+
+  const roundDispatch = {
+    id: randomUUID(), number: state.completed + 1, issuedBy: lock.sessionId, claimedBy: null,
+  };
+  const workflow = fileURLToPath(new URL('../../../../../docs/workflows/development-cycle.md', import.meta.url));
+  const handoff = {
+    project: paths.primary, workflow, runId: state.runId, round: roundDispatch.number,
+    dispatchId: roundDispatch.id, managerSessionId: lock.sessionId, requestEvidence: request.evidence,
+  };
+  const prompt = [
+    'Hansam 개발 사이클의 독립 회차 세션입니다. workflow 문서의 독립 회차 실행 절차를 읽으세요.',
+    '프로젝트, 원래 사용자 요청과 최신 결정을 확인하고 실제 세션 ID로 claim한 뒤 지정 회차만 실행하세요.',
+    '아래 JSON은 인계 자료입니다.',
+    JSON.stringify(handoff),
+  ].join('\n');
+  replaceState(paths, { ...state, roundDispatch }, token);
+  return { runId: state.runId, roundDispatch, prompt };
+}
+
+function claim(paths, sessionId, runId, dispatchId) {
+  const { lock, state } = resume(paths, sessionId, runId);
+  try {
+    const roundDispatch = state.roundDispatch;
+    if (roundDispatch?.id !== dispatchId || roundDispatch.number !== state.completed + 1
+        || roundDispatch.claimedBy !== null || roundDispatch.issuedBy === sessionId) {
+      fail('Dispatch is stale, already claimed, or belongs to the managing session');
+    }
+    const claimed = {
+      ...state,
+      stage: state.stage === 'round-boundary' ? 'selection' : state.stage,
+      roundDispatch: { ...roundDispatch, claimedBy: sessionId },
+    };
+    replaceState(paths, claimed, lock.token);
+    return { lock, state: claimed };
   } catch (error) {
     release(paths, lock.token);
     throw error;
@@ -261,7 +325,21 @@ function save(paths, token, patch) {
   if (!current || current.runId !== lock.runId || current.stage === 'complete') {
     fail('No unfinished state matches the lock');
   }
-  const state = validateState({ ...current, ...patch });
+  if (Object.hasOwn(patch, 'roundDispatch')) fail('Use dispatch or claim to change the handoff');
+  const state = { ...current, ...patch };
+  if (current.roundDispatch) {
+    const { claimedBy, number } = current.roundDispatch;
+    if (lock.sessionId !== claimedBy || current.completed >= number) {
+      fail('Only the active round session can save cycle progress');
+    }
+    if (state.completed > number
+        || (state.completed === number && (state.pendingOperation != null
+          || state.stage !== (number === state.requested ? 'complete' : 'round-boundary')))
+        || (state.stage === 'round-boundary' && state.completed !== number)) {
+      fail('Save the completed round and its boundary together without a pending operation');
+    }
+  }
+  validateState(state);
   if (state.runId !== current.runId || state.version !== current.version
       || state.requested !== current.requested || state.completed < current.completed) {
     fail('Run identity and requested count must stay fixed; completed count cannot decrease');
@@ -281,7 +359,7 @@ function status(paths) {
 }
 
 function main([worktree, command, ...args]) {
-  const arities = { status: 0, start: 1, resume: 2, recover: 2, save: 1, release: 1 };
+  const arities = { status: 0, start: 1, resume: 2, dispatch: 1, claim: 3, recover: 2, save: 1, release: 1 };
   if (!worktree || !Object.hasOwn(arities, command) || args.length !== arities[command] || !args.every(isText)) {
     fail(usage);
   }
@@ -292,6 +370,8 @@ function main([worktree, command, ...args]) {
   switch (command) {
     case 'start': return start(paths, args[0], jsonObject(readFileSync(0, 'utf8'), 'stdin'));
     case 'resume': return resume(paths, ...args);
+    case 'dispatch': return dispatch(paths, args[0], jsonObject(readFileSync(0, 'utf8'), 'stdin'));
+    case 'claim': return claim(paths, ...args);
     case 'recover': return recover(paths, ...args);
     case 'save': return save(paths, args[0], jsonObject(readFileSync(0, 'utf8'), 'stdin'));
     case 'release': return release(paths, args[0]);
