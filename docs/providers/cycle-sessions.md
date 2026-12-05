@@ -1,0 +1,41 @@
+# 개발 사이클의 세션 실행
+
+[개발 사이클](../workflows/development-cycle.md#여러-회차의-독립-세션-실행)이 프로젝트 상태와 완료를 판정한다. 환경별 실행은 `dispatch`가 반환한 `hansamRoot`에서 대화 기록이 없는 새 세션을 열고 `prompt`를 전달한다. 프로젝트 신뢰 설정이 허용하면 이 시작 위치에서 Hansam의 `AGENTS.md`, `.agents/skills`, `.codex/agents`를 불러온다. 대상 프로젝트는 프롬프트의 `project`로 전달한다. 대상의 Git·상태·검증 명령은 해당 프로젝트에서 실행하고 두 경로에 필요한 환경 접근 권한을 확인한다.
+
+## Codex Desktop
+
+1. `list_projects`에서 `hansamRoot`와 같은 실제 경로의 **Hansam 프로젝트**를 선택한다. 사용자 요청과 도구 정책이 허용하면 해당 프로젝트의 로컬 채팅에 `create_thread`로 `prompt`를 전달한다. 대상 프로젝트는 경로만으로 지정할 수 있다. 실행 환경에서 Hansam의 Desktop 프로젝트를 사용할 수 없으면 같은 호스트의 정식 CLI 세션에서 동일한 접근·승인 조건으로 실행할 수 있다.
+2. 반환된 `threadId`와 `hostId`를 보관한다. 생성이 대기 중이면 실제 채팅 ID를 확인하고, 대기 중인 `clientThreadId`를 완료 확인에 사용하지 않는다. ID를 받지 못하면 프로젝트의 새 채팅 목록과 상태 CLI의 `roundDispatch.claimedBy` 및 잠금 소유자를 대조한다. 실행 여부가 불명확하면 자동 재생성을 보류한다.
+3. 회차 세션은 원본을 직접 조회할 수 있으면 인계의 요청 출처 또는 `managerSessionId`를 사용해 원래 사용자 요청을 대조한다. `wait_threads`와 필요 시 `read_thread`로 해당 실행의 최신 턴이 끝났는지 확인한다. 승인이나 입력을 기다리는 채팅은 사용자에게 표시한다. 대기 시간 초과는 종료 판정 근거가 될 수 없다.
+
+## Codex CLI
+
+관리 세션의 셸에서 `dispatch` 응답의 `prompt` 문자열을 **UTF-8 표준 입력**으로 전달한다. Windows 예시는 PowerShell 7을 사용한다. 이미 승인된 프로젝트와 CLI 설정을 사용한다. 자격 증명이나 잠금 토큰을 프롬프트에 추가하지 않는다.
+
+```powershell
+$dispatch.prompt | codex exec --json -C $dispatch.hansamRoot -
+```
+
+```sh
+printf '%s\n' "$round_prompt" | codex exec --json -C "$hansam_root" -
+```
+
+- 실행 중 JSONL의 `thread.started.thread_id`를 보관하고 `turn.completed` 또는 `turn.failed`와 프로세스 종료를 확인한다. 턴 이벤트만으로 회차 완료나 종료를 확정하지 않는다. 명령을 백그라운드로 다시 실행하거나 자동 재시도하기 전에 기존 프로세스 및 상태를 확인한다.
+- 관리 세션은 실제 사용자 메시지의 요청 문구와 확인한 출처, 이후의 결정과 범위를 인계에 기록한다. CLI에 원본 채팅 조회 수단이 없으면 관리 세션이 확인해 전달한 기록을 위임 근거에 남긴다. 환경 승인이나 사용자 결정이 별도로 필요한 작업에는 현재 실행 환경의 절차를 적용한다.
+- Codex의 셸에서 `CODEX_THREAD_ID`가 제공되면 잠금의 세션 ID로 사용한다. 빠져 있으면 조회 가능한 실제 Desktop 채팅 ID 또는 CLI의 `thread.started.thread_id`를 확인한다. 확인되지 않은 임의 ID로 착수하지 않는다.
+- `codex exec`는 환경 설정에 따라 쓰기나 사람 승인이 필요한 동작을 거절할 수 있다. 기존 승인 설정을 유지하고 필요한 승인·연결을 사용할 수 없으면 상태를 저장하고 대기한다. 사람이 직접 검토해야 할 때는 실제 ID로 `codex resume <thread-id>`를 열어 해당 회차만 재개할 수 있다. 이 경우 기존 위임을 확인하고 이미 자신에게 인계된 실행은 같은 ID로 `cycle-state.mjs resume`을 사용한다. 현재 잠금이 남았으면 소유 및 기존 턴 종료를 먼저 확인하고 기존 복구 절차를 따른다.
+- 별도 저장소 또는 연결 worktree 쓰기가 필요한 경우 기존 권한 프로필에 대상 worktree와 사이클 상태를 쓰는 기본 worktree가 포함되는지 확인한다. CLI에서 승인된 경로를 추가로 전달해야 하면 해당 경로에 한해 `--add-dir`를 사용한다.
+
+### Windows에서 셸 시작 확인
+
+새 세션 이벤트 뒤 `app runtime provisioning service is unavailable; refusing helper fallback`이 나오면 명령이 Windows 샌드박스 프로비저닝 단계에서 차단된 것이다. 회차 상태와 잠금을 확인하고 [중단과 재개](../workflows/development-cycle.md#중단과-재개)를 적용한다. Windows 버전과 관리 정책에서 MXC를 지원하면 아래처럼 현재 정책을 적용한 셸 시작을 먼저 시험한다. 성공하면 새 회차 CLI 호출에 `-c windows.sandbox=mxc`를 추가해 해당 실행에서 MXC를 선택할 수 있다. [Codex Windows 샌드박스](https://learn.chatgpt.com/docs/windows/windows-sandbox#configure-the-windows-sandbox)
+
+```powershell
+codex -c windows.sandbox=mxc sandbox --include-managed-config --permission-profile :workspace -- cmd.exe /d /c echo MXC_OK
+```
+
+셸 시작 후 상태 CLI의 잠금 하드링크 생성만 `EPERM`으로 실패하면 현재 잠금과 상태를 재조회한다. 환경 정책이 허용할 때 해당 프로젝트의 상태 명령에 한해 정상 승인 절차를 적용한다. 승인을 사용할 수 없으면 회차를 대기 상태로 보고한다.
+
+## 다른 실행 환경
+
+새 세션 시작, 실제 세션 또는 실행 ID 조회, 종료와 사용자 개입 확인만 해당 환경에서 연결한다. 기존 `dispatch` 프롬프트와 `claim`을 사용하며 프로젝트의 샌드박스·승인·외부 도구 연결을 확인한다. Claude Code의 새 `claude -p` 실행과 구조화된 출력은 이 경계를 적용할 수 있는 후보이다. [Claude Code 실행 문서](https://code.claude.com/docs/en/headless)
