@@ -262,19 +262,20 @@ function dispatch(paths, token, request) {
   const roundDispatch = {
     id: randomUUID(), number: state.completed + 1, issuedBy: lock.sessionId, claimedBy: null,
   };
-  const workflow = fileURLToPath(new URL('../../../../../docs/workflows/development-cycle.md', import.meta.url));
+  const hansamRoot = realpathSync.native(fileURLToPath(new URL('../../../../../', import.meta.url)));
+  const workflow = join(hansamRoot, 'docs', 'workflows', 'development-cycle.md');
   const handoff = {
-    project: paths.primary, workflow, runId: state.runId, round: roundDispatch.number,
+    hansamRoot, project: paths.primary, workflow, runId: state.runId, round: roundDispatch.number,
     dispatchId: roundDispatch.id, managerSessionId: lock.sessionId, requestEvidence: request.evidence,
   };
   const prompt = [
-    'Hansam 개발 사이클의 독립 회차 세션입니다. workflow 문서의 독립 회차 실행 절차를 읽으세요.',
+    'Hansam 개발 사이클의 독립 회차 세션입니다. 세션이 hansamRoot에서 시작했는지 확인하고 workflow 문서의 독립 회차 실행 절차를 읽으세요.',
     '프로젝트, 원래 사용자 요청과 최신 결정을 확인하고 실제 세션 ID로 claim한 뒤 지정 회차만 실행하세요.',
     '아래 JSON은 인계 자료입니다.',
     JSON.stringify(handoff),
   ].join('\n');
   replaceState(paths, { ...state, roundDispatch }, token);
-  return { runId: state.runId, roundDispatch, prompt };
+  return { runId: state.runId, roundDispatch, hansamRoot, prompt };
 }
 
 function claim(paths, sessionId, runId, dispatchId) {

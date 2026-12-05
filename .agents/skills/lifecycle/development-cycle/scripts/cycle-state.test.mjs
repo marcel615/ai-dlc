@@ -72,7 +72,12 @@ test('independent sessions complete exactly one round each on the same run', asy
   const first = ok(primary, ['dispatch', lock.token], request);
   assert.equal(first.roundDispatch.number, 1);
   assert.match(first.prompt, /사이클 2회 시작/);
-  assert.equal(existsSync(JSON.parse(first.prompt.split('\n').at(-1)).workflow), true);
+  const handoff = JSON.parse(first.prompt.split('\n').at(-1));
+  const hansamRoot = realpathSync.native(join(dirname(cli), '../../../../..'));
+  assert.equal(first.hansamRoot, hansamRoot);
+  assert.equal(handoff.hansamRoot, hansamRoot);
+  assert.equal(handoff.project, realpathSync.native(primary));
+  assert.equal(handoff.workflow, join(hansamRoot, 'docs', 'workflows', 'development-cycle.md'));
   rejected(primary, ['save', lock.token], /active round session/, { completed: 1 });
   ok(primary, ['release', lock.token]);
   rejected(primary, ['claim', 'manager', 'batch', first.roundDispatch.id], /managing session/);
