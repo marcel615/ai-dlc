@@ -9,9 +9,23 @@
 이름이나 별칭으로 프로젝트를 지정하려면 [등록 예시](../config/projects.example.yaml)를 `config/projects.local.yaml`로 복사해 실제 값을 입력한다. 파일은 로컬에서 관리한다.
 
 - YAML의 `projects`는 `name`, 선택적인 `aliases`, 절대 경로 `root`를 담은 목록이다. 이름과 별칭의 앞뒤 공백을 제거하고 대소문자를 무시해 비교하며 프로젝트 간 중복을 허용하지 않는다.
-- YAML 파서로 읽고 일치하는 프로젝트 하나를 선택한다. 실제 경로와 `git rev-parse --show-toplevel`을 대조하고 연결 worktree는 같은 저장소인지 확인한다.
+- [공통 YAML 파서](#yaml-설정-읽기)로 읽고 일치하는 프로젝트 하나를 선택한다. 실제 경로와 `git rev-parse --show-toplevel`을 대조하고 연결 worktree는 같은 저장소인지 확인한다.
 - `config/projects.local.yaml`이 없으면 기존 루트의 `projects.local.yaml`을 읽는다. 둘 다 있으면 `config/projects.local.yaml`을 사용한다.
 - 이름과 경로가 함께 주어지면 같은 프로젝트인지 확인한다. 누락·중복·충돌로 대상이 불명확하면 올바른 대상이 확인될 때까지 해당 작업을 보류한다.
+
+### YAML 설정 읽기
+
+Hansam 루트에서 Node.js 22.12 이상과 [사이클 도구의 고정 YAML 파서](../tools/cycle/package-lock.json)를 사용한다. 최초 사용 시 또는 의존성 변경 후에만 `npm ci --prefix tools/cycle --ignore-scripts`를 실행한다. 파서는 등록 파일과 프로젝트의 `hansam.yaml`을 JSON으로 읽고 중복 키와 잘못된 매핑을 거절한다. 파일 선택과 프로젝트 검증은 위 절차를 적용한다.
+
+```powershell
+$registry = if (Test-Path -LiteralPath 'config/projects.local.yaml') {
+    'config/projects.local.yaml'
+} else {
+    'projects.local.yaml'
+}
+node tools/cycle/read-yaml.mjs $registry
+node tools/cycle/read-yaml.mjs (Join-Path $projectRoot 'hansam.yaml')
+```
 
 ## 외부 도구
 

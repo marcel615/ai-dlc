@@ -10,31 +10,40 @@
 
 ## Codex CLI
 
-관리 세션의 셸에서 `dispatch` 응답의 `prompt` 문자열을 **UTF-8 표준 입력**으로 전달한다. Windows 예시는 PowerShell 7을 사용한다. 이미 승인된 프로젝트와 CLI 설정을 사용한다. 자격 증명이나 잠금 토큰을 프롬프트에 추가하지 않는다.
+관리 세션의 셸에서 잠금 해제를 확인한 뒤 `dispatch` 응답의 `prompt` 문자열을 **UTF-8 표준 입력**으로 전달한다. 이미 승인된 프로젝트와 CLI 설정을 사용한다. 자격 증명이나 잠금 토큰을 프롬프트에 추가하지 않는다.
+
+Windows에서는 PowerShell 7에서 다음 실행 스크립트에 `ConvertFrom-Json`으로 읽은 `dispatch` 응답을 전달한다. 승인된 Windows 환경에서 MXC가 필요한 경우 `-Mxc`, 자동 승인 검토 모드가 적용되는 경우 `-AutoReview`를 지정한다. `-AutoReview`는 쓰기 범위와 승인 검토를 함께 설정하는 Codex CLI의 `--approve-for-me`만 전달한다. `-AdditionalProjectRoot`에는 추가 접근이 이미 승인된 대상 절대 경로만 지정한다.
 
 ```powershell
-$dispatch.prompt | codex exec --json -C $dispatch.hansamRoot -
+$roundLauncher = Join-Path $dispatch.hansamRoot 'tools/cycle/start-codex-round.ps1'
+& $roundLauncher -Dispatch $dispatch
 ```
 
 ```sh
 printf '%s\n' "$round_prompt" | codex exec --json -C "$hansam_root" -
 ```
 
-- 실행 중 JSONL의 `thread.started.thread_id`를 보관하고 `turn.completed` 또는 `turn.failed`와 프로세스 종료를 확인한다. 턴 이벤트만으로 회차 완료나 종료를 확정하지 않는다. 명령을 백그라운드로 다시 실행하거나 자동 재시도하기 전에 기존 프로세스 및 상태를 확인한다.
+- 실행 중 JSONL의 `thread.started.thread_id`를 보관하고 `turn.completed` 또는 `turn.failed`와 프로세스 종료를 확인한다. Windows 스크립트는 원래 Codex 이벤트와 종료 코드를 전달하며, 시작 시 `hansam.round.started` 이벤트에 회차 번호·실행 방식·인계 ID·실제 세션 ID를 함께 출력한다. 턴 이벤트만으로 회차 완료나 종료를 확정하지 않는다. 명령을 백그라운드로 다시 실행하거나 자동 재시도하기 전에 기존 프로세스 및 상태를 확인한다.
 - 관리 세션은 실제 사용자 메시지의 요청 문구와 확인한 출처, 이후의 결정과 범위를 인계에 기록한다. CLI에 원본 채팅 조회 수단이 없으면 관리 세션이 확인해 전달한 기록을 위임 근거에 남긴다. 환경 승인이나 사용자 결정이 별도로 필요한 작업에는 현재 실행 환경의 절차를 적용한다.
 - Codex의 셸에서 `CODEX_THREAD_ID`가 제공되면 잠금의 세션 ID로 사용한다. 빠져 있으면 조회 가능한 실제 Desktop 채팅 ID 또는 CLI의 `thread.started.thread_id`를 확인한다. 확인되지 않은 임의 ID로 착수하지 않는다.
 - `codex exec`는 환경 설정에 따라 쓰기나 사람 승인이 필요한 동작을 거절할 수 있다. 기존 승인 설정을 유지하고 필요한 승인·연결을 사용할 수 없으면 상태를 저장하고 대기한다. 사람이 직접 검토해야 할 때는 실제 ID로 `codex resume <thread-id>`를 열어 해당 회차만 재개할 수 있다. 이 경우 기존 위임을 확인하고 이미 자신에게 인계된 실행은 같은 ID로 `cycle-state.mjs resume`을 사용한다. 현재 잠금이 남았으면 소유 및 기존 턴 종료를 먼저 확인하고 기존 복구 절차를 따른다.
 - 별도 저장소 또는 연결 worktree 쓰기가 필요한 경우 기존 권한 프로필에 대상 worktree와 사이클 상태를 쓰는 기본 worktree가 포함되는지 확인한다. CLI에서 승인된 경로를 추가로 전달해야 하면 해당 경로에 한해 `--add-dir`를 사용한다.
 
-### Windows에서 셸 시작 확인
+### Windows 런타임·권한 오류
 
-새 세션 이벤트 뒤 `app runtime provisioning service is unavailable; refusing helper fallback`이 나오면 명령이 Windows 샌드박스 프로비저닝 단계에서 차단된 것이다. 회차 상태와 잠금을 확인하고 [중단과 재개](../workflows/development-cycle.md#중단과-재개)를 적용한다. Windows 버전과 관리 정책에서 MXC를 지원하면 아래처럼 현재 정책을 적용한 셸 시작을 먼저 시험한다. 성공하면 새 회차 CLI 호출에 `-c windows.sandbox=mxc`를 추가해 해당 실행에서 MXC를 선택할 수 있다. [Codex Windows 샌드박스](https://learn.chatgpt.com/docs/windows/windows-sandbox#configure-the-windows-sandbox)
+호스트 시작에서 Codex 상태 DB 접근이 실패하면 호스트 시작 권한을 확인한다. 세션이 시작된 뒤 `app runtime provisioning service is unavailable; refusing helper fallback`이 나오면 회차 셸의 Windows 샌드박스 문제다. 회차 종료와 상태·잠금을 확인하고 [중단과 재개](../workflows/development-cycle.md#중단과-재개)를 적용한다.
+
+동일한 호스트·권한 설정에서 이미 검증된 실행 방식을 같은 실행의 다음 회차에도 사용한다. 프로비저닝 오류가 발생했고 MXC 지원 여부가 불명확할 때만 아래의 직접 셸 검사로 확인한다. 성공하면 정상 재개 절차에 따라 `-Mxc`로 실행한다. 모델을 호출하는 임시 세션은 환경 검사에 필요하지 않다. [Codex Windows 샌드박스](https://learn.chatgpt.com/docs/windows/windows-sandbox#configure-the-windows-sandbox)
 
 ```powershell
 codex -c windows.sandbox=mxc sandbox --include-managed-config --permission-profile :workspace -- cmd.exe /d /c echo MXC_OK
 ```
 
-셸 시작 후 상태 CLI의 잠금 하드링크 생성만 `EPERM`으로 실패하면 현재 잠금과 상태를 재조회한다. 환경 정책이 허용할 때 해당 프로젝트의 상태 명령에 한해 정상 승인 절차를 적용한다. 승인을 사용할 수 없으면 회차를 대기 상태로 보고한다.
+상태 CLI가 잠금 파일 대상의 `link` 호출에서 `EPERM` 또는 `EACCES`를 반환하면 해당 실행 환경에서 하드링크 권한을 확인한다. `status`로 상태·잠금을 재조회한 뒤 환경 정책이 허용하는 경우 해당 프로젝트의 상태 명령에 한해 정상 승인 절차를 사용한다. 같은 실행의 같은 프로젝트·경로·권한 설정에서 제한이 확인됐다면 다음 `start`·`resume`·`claim`에서 기본 권한 실패를 재현할 필요 없이, 환경이 허용하는 상태 명령의 승인 경로를 사용한다. 새 회차에도 이 확인 결과를 인계한다. 각 명령의 승인과 세션의 잠금 소유 확인은 그대로 적용한다. 승인을 사용할 수 없으면 회차를 대기 상태로 보고한다.
+
+## 회차 보고
+
+관리 채팅에서 회차 시작 시 회차 번호, 실제 세션 ID, 실행 방식(Codex Desktop 또는 CLI)을 짧게 알린다. 결과를 모을 때 이 정보와 완료 또는 대기 상태를 회차별로 함께 적는다. 현재 인계의 소유는 상태 CLI의 `roundDispatch.claimedBy`로 대조한다.
 
 ## 다른 실행 환경
 
