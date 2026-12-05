@@ -4,7 +4,7 @@
 
 ## 설정
 
-프로젝트 설정은 프로젝트 루트의 `hansam.yaml`을 사용한다. [예시](../../templates/hansam.example.yaml)에서 필요한 항목만 둔다. YAML 매핑으로 읽고 중복 키·잘못된 형식·상충하는 대상을 확인한다. 값이 불분명하면 해당 작업을 보류한다.
+프로젝트 설정은 프로젝트 루트의 `hansam.yaml`을 사용한다. [예시](../../templates/hansam.example.yaml)에서 필요한 항목만 둔다. [공통 YAML 파서](../project-connection.md#yaml-설정-읽기)로 읽고 설정값과 대상의 형식·일치를 확인한다. 값이 불분명하면 해당 작업을 보류한다.
 
 | 항목 | 형식과 기본값 |
 | --- | --- |

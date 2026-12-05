@@ -3,6 +3,7 @@
 .idea/
 /tools/verification/node_modules/
 /tools/verification/bin/
+/tools/cycle/node_modules/
 /.agents/skills/chrome-devtools-cli/
 /.agents/skills/playwright-cli/
 # Playwright CLI output (may contain credentials)
